@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Per la mia Princi — Calendario dell'Avvento</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Playfair Display, Cormorant Garamond, Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,700;1,400;1,600&display=swap" rel="stylesheet">
+    <!-- QRCode.js per generare il QR code -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        :root {
+            --bordeaux-deep: #4a0a12;
+            --bordeaux-main: #5e0e18;
+            --bordeaux-light: #7c1824;
+            --cream-bg: #f6efe6;
+            --cream-card: #fcf9f5;
+            --gold-accent: #d4af37;
+            --gold-light: #f3e1a9;
+            --red-ribbon: #c82333;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bordeaux-main);
+            color: var(--cream-bg);
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        .font-serif-display {
+            font-family: 'Playfair Display', serif;
+        }
+
+        .font-serif-italic {
+            font-family: 'Cormorant Garamond', serif;
+        }
+
+        /* Sottile texture carta/velluto bordeaux */
+        .bg-velvet-texture {
+            background-color: #590d16;
+            background-image: 
+                radial-gradient(circle at 50% 25%, rgba(135, 25, 38, 0.45) 0%, rgba(55, 5, 11, 0.85) 100%),
+                repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 2px, transparent 2px, transparent 4px);
+        }
+
+        /* Busta realista color crema */
+        .envelope-wrapper {
+            position: relative;
+            width: 310px;
+            height: 205px;
+            background: linear-gradient(145deg, #f7f0e6 0%, #eae0d2 100%);
+            border-radius: 10px;
+            box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0,0,0,0.3);
+            transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+            cursor: pointer;
+        }
+
+        .envelope-wrapper:hover {
+            transform: translateY(-4px) scale(1.015);
+        }
+
+        /* Lembi della busta */
+        .envelope-flap-top {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #f9f3eb 0%, #e5dacb 100%);
+            clip-path: polygon(0 0, 100% 0, 50% 56%);
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.12));
+            z-index: 3;
+            transform-origin: top;
+            transition: transform 0.7s ease;
+        }
+
+        .envelope-open .envelope-flap-top {
+            transform: rotateX(180deg);
+            z-index: 1;
+        }
+
+        .envelope-flap-bottom {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(0deg, #efe6d9 0%, #f6efe6 100%);
+            clip-path: polygon(0 100%, 100% 100%, 50% 48%);
+            border-bottom-left-radius: 10px;
+            border-bottom-right-radius: 10px;
+            z-index: 2;
+        }
+
+        .envelope-flap-left {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #ede4d6;
+            clip-path: polygon(0 0, 52% 50%, 0 100%);
+            border-top-left-radius: 10px;
+            border-bottom-left-radius: 10px;
+            z-index: 1;
+        }
+
+        .envelope-flap-right {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 100%;
+            height: 100%;
+            background: #e9dfd0;
+            clip-path: polygon(100% 0, 48% 50%, 100% 100%);
+            border-top-right-radius: 10px;
+            border-bottom-right-radius: 10px;
+            z-index: 1;
+        }
+
+        /* Sigillo di ceralacca con cuore */
+        .wax-seal {
+            position: absolute;
+            top: 52%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #d93848 0%, #a31624 65%, #750c16 100%);
+            box-shadow: 0 5px 12px rgba(80, 5, 12, 0.5), inset 0 2px 4px rgba(255, 255, 255, 0.35), inset 0 -3px 6px rgba(40, 0, 5, 0.6);
+            z-index: 4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid rgba(235, 120, 130, 0.35);
+            transition: transform 0.4s ease, opacity 0.4s ease;
+        }
+
+        .envelope-open .wax-seal {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(0.7);
+        }
+
+        /* Timbro postale dentellato */
+        .postage-stamp {
+            background: #6a101b;
+            border: 2px dashed rgba(246, 239, 230, 0.65);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+            transform: rotate(4deg);
+        }
+
+        /* Stile pacchetti regalo nella griglia */
+        .gift-box {
+            position: relative;
+            border-radius: 14px;
+            overflow: hidden;
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+        }
+
+        .gift-box:active {
+            transform: scale(0.95);
+        }
+
+        /* Varianti cromatiche pacchetti */
+        .gift-red {
+            background: linear-gradient(135deg, #c9222e 0%, #9e141f 100%);
+            color: #fcf9f5;
+        }
+        .gift-red::before, .gift-red::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.14);
+        }
+        .gift-red::before { top: 0; bottom: 0; left: 50%; width: 10px; transform: translateX(-50%); }
+        .gift-red::after { left: 0; right: 0; top: 50%; height: 10px; transform: translateY(-50%); }
+
+        .gift-cream {
+            background: linear-gradient(135deg, #f8f2ea 0%, #eae0d3 100%);
+            color: #9e141f;
+        }
+        .gift-cream::before, .gift-cream::after {
+            content: '';
+            position: absolute;
+            background: rgba(185, 45, 58, 0.14);
+        }
+        .gift-cream::before { top: 0; bottom: 0; left: 50%; width: 10px; transform: translateX(-50%); }
+        .gift-cream::after { left: 0; right: 0; top: 50%; height: 10px; transform: translateY(-50%); }
+
+        .gift-bordeaux {
+            background: linear-gradient(135deg, #741521 0%, #4b0a12 100%);
+            color: #f6efe6;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .gift-bordeaux::before, .gift-bordeaux::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.08);
+        }
+        .gift-bordeaux::before { top: 0; bottom: 0; left: 50%; width: 10px; transform: translateX(-50%); }
+        .gift-bordeaux::after { left: 0; right: 0; top: 50%; height: 10px; transform: translateY(-50%); }
+
+        /* Casella 24 Dorata */
+        .gift-gold-24 {
+            background: linear-gradient(135deg, #e7c873 0%, #c69c3a 55%, #a87f24 100%);
+            color: #3d2405;
+            box-shadow: 0 10px 26px rgba(212, 175, 55, 0.35);
+            border: 1px solid rgba(255, 245, 210, 0.65);
+        }
+        .gift-gold-24::before, .gift-gold-24::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 252, 240, 0.38);
+        }
+        .gift-gold-24::before { top: 0; bottom: 0; left: 50%; width: 14px; transform: translateX(-50%); }
+        .gift-gold-24::after { left: 0; right: 0; top: 48%; height: 14px; transform: translateY(-50%); }
+
+        /* Stato sbloccato / oggi evidenziato */
+        .gift-unlocked-glow {
+            box-shadow: 0 0 0 2px #f3d77c, 0 8px 22px rgba(243, 215, 124, 0.4);
+        }
+
+        /* Sfondo caldo cartolina appesa alla molletta */
+        .postcard-backdrop {
+            background-color: #f4ebe1;
+            background-image: 
+                radial-gradient(circle at 85% 15%, rgba(246, 211, 101, 0.38) 0%, transparent 32%),
+                linear-gradient(180deg, #f6ede4 0%, #ebd9c8 100%);
+        }
+
+        /* Filo orizzontale e molletta di legno */
+        .clothesline-wire {
+            height: 2px;
+            background: #3d2e26;
+            width: 100%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+        }
+
+        .wooden-clothespin {
+            width: 16px;
+            height: 44px;
+            background: linear-gradient(90deg, #b88446 0%, #d8a566 50%, #a67236 100%);
+            border-radius: 4px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.28);
+            position: relative;
+        }
+        .wooden-clothespin::after {
+            content: '';
+            position: absolute;
+            top: 46%;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: #6b4c28;
+        }
+
+        /* Animazione onda sonora Spotify */
+        @keyframes pulseWave {
+            0%, 100% { transform: scaleY(0.45); }
+            50% { transform: scaleY(1); }
+        }
+        .wave-bar {
+            animation: pulseWave 1.1s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        /* Transizioni schermate */
+        .screen-fade {
+            transition: opacity 0.55s ease, transform 0.55s ease;
+        }
+        .hidden-screen {
+            display: none !important;
+        }
+    </style>
+</head>
+<body class="bg-velvet-texture min-h-screen flex flex-col items-center justify-start">
+
+    <!-- =========================================================
+         1. SCHERMATA INIZIALE (BUSTA SIGILLATA)
+    ========================================================== -->
+    <section id="screen-envelope" class="screen-fade w-full max-w-md min-h-screen flex flex-col items-center justify-between py-12 px-6 text-center">
+        <div class="mt-4">
+            <p class="text-xs sm:text-sm tracking-widest uppercase text-[#e8d5c4]/85 font-medium">
+                Qualcuno ha preparato qualcosa per te
+            </p>
+        </div>
+
+        <!-- Busta Crema con Sigillo di Ceralacca -->
+        <div class="my-auto flex flex-col items-center">
+            <div id="envelope-box" class="envelope-wrapper" onclick="openEnvelope()">
+                <div class="envelope-flap-left"></div>
+                <div class="envelope-flap-right"></div>
+                <div class="envelope-flap-bottom"></div>
+                <div class="envelope-flap-top"></div>
+                
+                <!-- Sigillo a cuore -->
+                <div class="wax-seal">
+                    <svg class="w-6 h-6 text-[#f6a5ad] fill-current drop-shadow" viewBox="0 0 24 24">
+                        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                    </svg>
+                </div>
+
+                <!-- Nome sulla busta -->
+                <div class="absolute bottom-5 inset-x-0 z-10 text-center">
+                    <span class="font-serif-italic italic text-2xl font-semibold text-[#8c1622] tracking-wide">
+                        Per la mia Princi
+                    </span>
+                </div>
+            </div>
+
+            <!-- Titolo e firma sotto la busta -->
+            <div class="mt-9 space-y-1.5">
+                <h1 class="font-serif-display text-4xl sm:text-5xl text-[#fcf8f3] tracking-tight">
+                    <span class="italic font-normal text-3xl sm:text-4xl mr-1">Per</span> la mia Princi
+                </h1>
+                <p class="text-sm sm:text-base text-[#e8d5c4]/90 font-light tracking-wide">
+                    Da parte di <span class="font-medium text-[#f7e7ce]">Zottel</span>
+                </p>
+            </div>
+        </div>
+
+        <!-- Pulsante Apri -->
+        <div class="w-full max-w-xs mb-4">
+            <button onclick="openEnvelope()" class="w-full py-4 px-8 rounded-full bg-[#f6efe6] text-[#590d16] font-semibold text-base shadow-xl hover:bg-white active:scale-95 transition-all duration-200">
+                Apri il mio regalo
+            </button>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         2. SCHERMATA CALENDARIO DELL'AVVENTO (1–24 DICEMBRE)
+    ========================================================== -->
+    <section id="screen-calendar" class="hidden-screen screen-fade w-full max-w-md min-h-screen flex flex-col px-4 pt-5 pb-16">
+        
+        <!-- Banner notifica superiore stile iOS -->
+        <div class="bg-[#f6efe6]/95 backdrop-blur-md text-[#2c1518] rounded-2xl p-3.5 shadow-lg mb-5 flex items-center gap-3 border border-white/40">
+            <div class="w-10 h-10 rounded-xl bg-[#c9222e] flex items-center justify-center shrink-0 shadow-sm text-white">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>
+                </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between text-xs font-semibold text-[#7c1824]">
+                    <span>CALENDARIO DELL'AVVENTO</span>
+                    <span id="status-clock-badge">08:00</span>
+                </div>
+                <p id="status-banner-text" class="text-xs sm:text-sm font-medium text-[#2b1215] truncate mt-0.5">
+                    Ogni giorno una nuova sorpresa alle 8:00 ☀️
+                </p>
+            </div>
+        </div>
+
+        <!-- Intestazione con Timbro Postale -->
+        <div class="relative flex items-start justify-between mb-5 px-1">
+            <div class="pr-24">
+                <h2 class="font-serif-display text-3xl sm:text-4xl text-[#fcf8f3] leading-tight">
+                    <span class="italic font-normal text-2xl sm:text-3xl">Per</span> la mia Princi
+                </h2>
+                <p class="text-xs sm:text-sm text-[#e8d5c4]/85 mt-1.5 leading-relaxed">
+                    Tocca un regalo del giorno (dalle ore 8:00) per scoprire il nostro ricordo.
+                </p>
+            </div>
+
+            <!-- Timbro postale "FATTO DA Zottel" -->
+            <div class="postage-stamp absolute right-1 -top-1 w-24 py-2.5 px-2 text-center rounded-sm">
+                <p class="text-[9px] tracking-widest uppercase text-[#f6efe6]/80 font-semibold">FATTO DA</p>
+                <p class="font-serif-italic italic text-xl font-bold text-[#fcf8f3] leading-none my-1">Zottel</p>
+                <span class="text-xs">❤️</span>
+            </div>
+        </div>
+
+        <!-- Conto alla rovescia dinamico -->
+        <div id="countdown-pill" class="bg-black/25 border border-[#f6efe6]/15 rounded-2xl py-2.5 px-4 mb-5 text-center">
+            <p id="countdown-text" class="text-xs sm:text-sm text-[#f7e7ce] font-medium">
+                Calcolo orario in corso...
+            </p>
+        </div>
+
+        <!-- Griglia dei 24 Regali -->
+        <div id="advent-grid" class="grid grid-cols-3 gap-3 auto-rows-[96px] sm:auto-rows-[106px]">
+            <!-- Generato dinamicamente via JavaScript -->
+        </div>
+
+        <!-- Barra strumenti discreta per Zottel (Modalità Anteprima, Foto e QR Code) -->
+        <div class="mt-8 pt-5 border-t border-white/10 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <button id="btn-toggle-preview" onclick="togglePreviewMode()" class="flex-1 py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-medium text-[#f6efe6] flex items-center justify-center gap-1.5 transition">
+                    <span id="preview-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="preview-btn-label">Anteprima Zottel: OFF</span>
+                </button>
+                <button onclick="openQrModal()" class="flex-1 py-2.5 px-3 rounded-xl bg-[#f6efe6] text-[#590d16] hover:bg-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
+                    </svg>
+                    <span>QR Code & Esporta</span>
+                </button>
+            </div>
+            <p class="text-[11px] text-center text-[#e8d5c4]/60">
+                Attiva l'anteprima per aprire subito tutte le porte, caricare le tue foto ed esportare il file pronto.
+            </p>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         3. MODALE CARTOLINA CON MOLLETTA (CONTENUTO DEL GIORNO)
+    ========================================================== -->
+    <div id="postcard-modal" class="hidden-screen fixed inset-0 z-50 postcard-backdrop flex flex-col items-center justify-start overflow-y-auto pb-10">
+        <!-- Filo e molletta di legno in alto -->
+        <div class="w-full relative pt-7 flex flex-col items-center">
+            <div class="clothesline-wire"></div>
+            <div class="wooden-clothespin -mt-5 z-20"></div>
+        </div>
+
+        <!-- Card Cartolina Bianca Arrotondata -->
+        <div class="w-[92%] max-w-md bg-[#fcf9f5] text-[#261416] rounded-3xl shadow-2xl -mt-3 pt-7 pb-6 px-5 sm:px-6 border border-[#e6d8c8] relative z-10">
+            
+            <!-- Intestazione Porta + Data + Pulsante Chiudi -->
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-3">
+                    <div id="modal-day-badge" class="w-11 h-11 rounded-xl bg-[#c9222e] text-white font-bold text-xl flex items-center justify-center shadow-sm">
+                        1
+                    </div>
+                    <div>
+                        <p id="modal-door-label" class="text-[10px] font-bold tracking-widest uppercase text-[#8c6d62]">
+                            PORTA 1
+                        </p>
+                        <h3 id="modal-date-label" class="font-serif-display text-2xl font-bold text-[#261416] leading-tight">
+                            1 dicembre
+                        </h3>
+                    </div>
+                </div>
+
+                <button onclick="closePostcardModal()" class="w-9 h-9 rounded-full bg-[#efe5d8] hover:bg-[#e3d4c2] text-[#590d16] flex items-center justify-center transition" aria-label="Chiudi">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Titolo del ricordo -->
+            <h4 id="modal-title" class="font-serif-display text-xl font-bold text-[#7c1824] mb-3">
+                Titolo ricordo
+            </h4>
+
+            <!-- Area Visiva Dinamica (Foto caricata, Spotify Card, Coordinate, Biglietto Aereo) -->
+            <div id="modal-visual-container" class="mb-4">
+                <!-- Riempito dinamicamente via JS -->
+            </div>
+
+            <!-- Input nascosto per caricare la foto dal dispositivo -->
+            <input type="file" id="photo-upload-input" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+
+            <!-- Dedica di Zottel -->
+            <div class="bg-[#f5ede3]/70 rounded-2xl p-4 border border-[#e7d8c7]">
+                <p id="modal-text" class="text-sm sm:text-[15px] text-[#2e1a1c] leading-relaxed whitespace-pre-line">
+                    Testo della dedica...
+                </p>
+                <div class="mt-3 text-right">
+                    <span class="font-serif-italic italic text-lg font-semibold text-[#7c1824]">
+                        Con amore, Zottel 🩶
+                    </span>
+                </div>
+            </div>
+
+            <!-- Pulsante azione inferiore -->
+            <div class="mt-5 flex items-center justify-between gap-2">
+                <button id="btn-change-photo" onclick="triggerPhotoUpload()" class="py-2.5 px-4 rounded-xl bg-[#efe5d8] hover:bg-[#e4d5c3] text-[#590d16] text-xs font-semibold flex items-center gap-1.5 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    <span id="btn-change-photo-label">Inserisci / Cambia Foto</span>
+                </button>
+
+                <button onclick="exportHtmlWithPhotos()" class="py-2.5 px-3 rounded-xl bg-[#f3e1a9] hover:bg-[#ebd38a] text-[#4a0a12] text-xs font-bold transition">
+                    💾 Salva File
+                </button>
+
+                <button onclick="closePostcardModal()" class="py-2.5 px-4 rounded-xl bg-[#590d16] text-[#fcf9f5] text-xs font-semibold hover:bg-[#741521] transition">
+                    Chiudi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         4. MODALE BLOCCO ORARIO ("NON ANCORA SBLOCCATA")
+    ========================================================== -->
+    <div id="locked-modal" class="hidden-screen fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-5">
+        <div class="bg-[#fcf9f5] text-[#261416] rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border border-[#e6d8c8]">
+            <div class="w-14 h-14 rounded-full bg-[#f6e6d4] text-[#9e141f] mx-auto flex items-center justify-center mb-3 shadow-inner">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+            </div>
+            <h3 id="locked-modal-title" class="font-serif-display text-2xl font-bold text-[#590d16]">
+                Pazienza, Princi! 🤫
+            </h3>
+            <p id="locked-modal-msg" class="text-sm text-[#4a3033] mt-2 leading-relaxed">
+                Questa sorpresa si aprirà il giorno giusto alle 08:00 del mattino.
+            </p>
+            <div id="locked-modal-timer" class="mt-3 py-2 px-3 rounded-xl bg-[#f4ebe0] text-xs font-semibold text-[#8c1622]">
+                Manca ancora un po'...
+            </div>
+            <button onclick="closeLockedModal()" class="mt-5 w-full py-3 rounded-full bg-[#590d16] text-[#fcf9f5] font-semibold text-sm hover:bg-[#741521] transition">
+                Ho capito, aspetterò ❤️
+            </button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         5. MODALE QR CODE & ESPORTAZIONE PER ZOTTEL
+    ========================================================== -->
+    <div id="qr-modal" class="hidden-screen fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-[#fcf9f5] text-[#261416] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#e6d8c8] my-auto">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-serif-display text-2xl font-bold text-[#590d16]">
+                    QR Code & Pubblicazione
+                </h3>
+                <button onclick="closeQrModal()" class="w-8 h-8 rounded-full bg-[#efe5d8] text-[#590d16] flex items-center justify-center">
+                    ✕
+                </button>
+            </div>
+
+            <p class="text-xs text-[#4a3033] leading-relaxed mb-4">
+                1. Carica le tue foto nelle 24 caselle (usando <strong>Anteprima Zottel: ON</strong>).<br>
+                2. Esporta il file HTML con tutte le foto già salvate dentro.<br>
+                3. Caricalo gratis su <strong>Netlify Drop</strong> (app.netlify.com/drop) o <strong>Tiiny.host</strong>, incolla qui il link pubblico ottenuto e scarica il QR Code!
+            </p>
+
+            <!-- Campo URL per il QR Code -->
+            <div class="mb-4">
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-[#7c1824] mb-1">
+                    Link del sito da trasformare in QR Code:
+                </label>
+                <div class="flex gap-2">
+                    <input type="url" id="qr-url-input" placeholder="https://per-la-mia-princi.netlify.app" class="flex-1 px-3 py-2 rounded-xl border border-[#d6c5b3] bg-white text-xs text-[#261416] focus:outline-none focus:border-[#590d16]">
+                    <button onclick="generateCustomQr()" class="px-3.5 py-2 rounded-xl bg-[#590d16] text-white text-xs font-semibold">
+                        Genera
+                    </button>
+                </div>
+            </div>
+
+            <!-- Contenitore QR Code -->
+            <div class="bg-white p-4 rounded-2xl border border-[#e6d8c8] flex flex-col items-center justify-center mb-4 shadow-inner">
+                <div id="qrcode-container" class="p-2 bg-white"></div>
+                <p id="qr-caption" class="text-[11px] text-[#7c1824] font-medium mt-2">
+                    Inquadra per aprire "Per la mia Princi"
+                </p>
+            </div>
+
+            <!-- Pulsanti Download QR & Esporta HTML con foto incorporate -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="downloadQrImage()" class="py-3 px-3 rounded-xl bg-[#efe5d8] hover:bg-[#e3d4c2] text-[#590d16] font-semibold text-xs flex items-center justify-center gap-1.5 transition">
+                    <span>Scarica QR (PNG)</span>
+                </button>
+                <button onclick="exportHtmlWithPhotos()" class="py-3 px-3 rounded-xl bg-[#590d16] hover:bg-[#741521] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow transition">
+                    <span>Esporta / Copia Sito</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         6. MODALE COPIA CODICE PRONTO (PER IPHONE / SAFARI)
+    ========================================================== -->
+    <div id="export-code-modal" class="hidden-screen fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#fcf9f5] text-[#261416] rounded-3xl max-w-md w-full p-5 shadow-2xl border border-[#e6d8c8]">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="font-serif-display text-xl font-bold text-[#590d16]">
+                    Sito Pronto con le tue Foto! 🎉
+                </h3>
+                <button onclick="closeExportCodeModal()" class="w-8 h-8 rounded-full bg-[#efe5d8] text-[#590d16] flex items-center justify-center">
+                    ✕
+                </button>
+            </div>
+            <p class="text-xs text-[#4a3033] leading-relaxed mb-3">
+                1. Tocca <strong>«Copia Tutto il Codice»</strong> qui sotto.<br>
+                2. Apri <strong>tiiny.host</strong> o <strong>Netlify Drop</strong> (o l'app <em>File</em> su iPhone → incolla in un file <code>index.html</code>) per metterlo online in 10 secondi.
+            </p>
+            <textarea id="exported-html-textarea" readonly rows="5" class="w-full p-2.5 rounded-xl border border-[#d6c5b3] bg-white font-mono text-[10px] text-[#261416] mb-3 focus:outline-none"></textarea>
+            <div class="flex gap-2">
+                <button id="btn-copy-exported" onclick="copyExportedHtml()" class="flex-1 py-3 px-4 rounded-xl bg-[#590d16] hover:bg-[#741521] text-white font-semibold text-xs transition">
+                    📋 Copia Tutto il Codice
+                </button>
+                <button onclick="closeExportCodeModal()" class="py-3 px-4 rounded-xl bg-[#efe5d8] text-[#590d16] font-semibold text-xs">
+                    Chiudi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         SCRIPT LOGICA E DATI DEI 24 GIORNI
+    ========================================================== -->
+    <script>
+        // Mappa eventuali foto incorporate durante l'esportazione
+        const EMBEDDED_PHOTOS = {};
+
+        // Dati completi dei 24 giorni del Calendario dell'Avvento
+        const ADVENT_DAYS = [
+            {
+                day: 1,
+                title: "Piccola letterina",
+                text: "Buongiorno amore mio ora credo che starai facendo il tragitto per andare all'uni... ti volevo augurare una buona giornata e un buon mese che ci accompagnerà verso i mercatini natalizi di Amsterdam fino al caldo deserto dell'Africa passando infine per la Spagna prima di tornare a casa. 🩶",
+                type: "letter",
+                style: "gift-red",
+                span: "col-span-2"
+            },
+            {
+                day: 2,
+                title: "Budapest",
+                text: "Il nostro posto del cuore a Budapest 🇭🇺",
+                type: "photo",
+                photoHint: "Carica la foto di voi due davanti al Parlamento di Budapest",
+                style: "gift-cream",
+                span: "col-span-1"
+            },
+            {
+                day: 3,
+                title: "La nostra canzone",
+                text: "La canzone che più mi ricorda di te e di quanto sei importante o forse dovrei dire...",
+                type: "spotify",
+                songTitle: "SPECIALE (feat. Neima Ezza)",
+                songArtist: "Vale Pain, Neima Ezza",
+                spotifyUrl: "https://open.spotify.com/search/SPECIALE%20Vale%20Pain%20Neima%20Ezza",
+                style: "gift-bordeaux",
+                span: "col-span-1"
+            },
+            {
+                day: 4,
+                title: "Vienna",
+                text: "VIENNA: il nostro primo viaggio in Europa, direi molto emozionante, movimentato e per certi aspetti ESPLOSIVO 🔫",
+                type: "photo",
+                photoHint: "Carica il collage di Vienna (ruota panoramica & bacio nel parco)",
+                style: "gift-cream",
+                span: "col-span-1"
+            },
+            {
+                day: 5,
+                title: "Venezia",
+                text: "VENEZIA, un'uscita particolare senza sapere che forse sarebbe diventata un po' la nostra città anche perché ne avevamo le chiavi 🔐",
+                type: "photo",
+                photoHint: "Carica il collage notturno di Venezia e Piazza San Marco",
+                style: "gift-red",
+                span: "col-span-1"
+            },
+            {
+                day: 6,
+                title: "Monaco e la Costa Azzurra",
+                text: "Il nostro primo lungo viaggio in auto che ci ha portati a scoprire la Costa Azzurra e il Principato di Monaco fino a percorrere la pista di F1 in macchina 🏎️",
+                type: "photo",
+                photoHint: "Carica il collage del Casinò di Monte Carlo e la serata elegante",
+                style: "gift-bordeaux",
+                span: "col-span-1"
+            },
+            {
+                day: 7,
+                title: "Il nostro lago segreto",
+                text: "Una giornata alla scoperta di un lago che non conosce quasi nessuno dai colori azzurri intensi come i tuoi occhi di cui sono tanto innamorato 💙",
+                type: "photo",
+                photoHint: "Carica il collage del lago e il bacio in acqua",
+                style: "gift-cream",
+                span: "col-span-1"
+            },
+            {
+                day: 8,
+                title: "Dove tutto è iniziato",
+                text: "Le coordinate del nostro primo bacio: 45,41811° N, 12,05270° E e il giorno della donna con il primo mazzo di mimose fuori dall'ospedale 🌼",
+                type: "coordinates",
+                coordsDisplay: "45°25'05.2\"N 12°03'09.7\"E",
+                coordsRaw: "45.41811, 12.05270",
+                mapsUrl: "https://www.google.com/maps/search/?api=1&query=45.41811,12.05270",
+                style: "gift-red",
+                span: "col-span-1"
+            },
+            {
+                day: 9,
+                title: "Vicenza",
+                text: "Un viaggetto per il tuo compleanno 🎂✨",
+                type: "photo",
+                photoHint: "Carica il collage di Vicenza e la piscina",
+                style: "gift-bordeaux",
+                span: "col-span-1"
+            },
+            {
+                day: 10,
+                title: "Il villaggio delle zucche",
+                text: "Anche se non è stato Nonno Andrea, comunque un pomeriggio molto ricco tra zucche, bambini e la tua nonna Mestre 🎃",
+                type: "photo",
+                photoHint: "Carica il collage del campo di zucche",
+                style: "gift-cream",
+                span: "col-span-1"
+            },
+            {
+                day: 11,
+                title: "Monaco & Cannes",
+                text: "La curva del Grand Prix, il Casinò e la cena a Cannes ✨",
+                type: "photo",
+                photoHint: "Carica il collage della curva F1 e cena a Cannes",
+                style: "gift-red",
+                span: "col-span-1"
+            },
+            {
+                day: 12,
+                title: "Budapest",
+                text: "Il Ponte delle Catene, noi e il Parlamento 🇭🇺",
+                type: "photo",
+                photoHint: "Carica la foto tripla di Budapest di notte",
+                style: "gift-bordeaux",
+                span: "col-span-2"
+            },
+            {
+                day: 13,
+                title: "Tirana",
+                text: "Il nostro secondo weekend pazzo di fila in Europa ma extra UE 🇦🇱",
+                type: "photo",
+                photoHint: "Carica il collage di Tirana con la bandiera albanese",
+                style: "gift-cream",
+                span: "col-span-1"
+            },
+            {
+                day: 14,
+                title: "Noi",
+                text: "🩶",
+                type: "photo",
+                photoHint: "Carica la foto in bianco e nero (14)",
+                style: "gift-bordeaux",
+                span: "col-span-1"
+            },
+            {
+                day: 15,
+                title: "Ferragosto",
+                text: "Questa foto seppur banale descrive molto di noi, almeno secondo me, perché nonostante la mancanza di idee siamo riusciti a passare un Ferragosto splendido nonostante fossimo solo noi due, riuscendo a cenare sotto i fuochi d'artificio che ami tanto 🎆",
+                type: "photo",
+                photoHint: "Carica il collage di Ferragosto",
+                style: "gift-red",
+                span: "col-span-1"
+            },
+            {
+                day: 16,
+                title: "Bassano del Grappa",
+                text: "Il Ponte Vecchio che vecchio non è per una passeggiata con l'illuminazione calda, che esalta il legno della struttura, come il bacio copiato alla statua 💋",
+                type: "photo",
+                photoHint: "Carica il collage del Ponte di Bassano e il bacio davanti alla statua",
+                style: "gift-cream",
+                span: "col-span-1"
+            },
+            {
+                day: 17,
+                title: "La mia infermiera ed ortopedica",
+                text: "Sempre al mio fianco a prenderti cura di me 🩺❤️",
+                type: "photo",
+                photoHint: "Carica la foto delle cure e coppettazione",
+                style: "gift-bordeaux",
+                span: "col-span-1"
+            },
+            {
+                day: 18,
+                title: "Marostica",
+                text: "Un pomeriggio nel passato e nella storia come un re e una regina (degli scacchi) ♟️👑",
+                type: "photo",
+                photoHint: "Carica il collage del Castello di Marostica e gli scacchi",
+                style: "gift-red",
+                span: "col-span-1"
+            },
+            {
+                day: 19,
+                title: "Il nostro 19",
+                text: "Il 19 che per noi non è solo il tuo comple-mese ma soprattutto è stato un giorno speciale 💍✨",
+                type: "photo",
+                photoHint: "Carica la foto dell'anello, i fiori e i fuochi d'artificio",
+                style: "gift-cream",
+                span: "col-span-1"
+            },
+            {
+                day: 20,
+                title: "20 — Ruote panoramiche",
+                text: "20, un numero tondo come le ruote panoramiche che, grazie a te, hanno anche un altro significato 📸🌆",
+                type: "photo",
+                photoHint: "Carica il collage delle 4 ruote panoramiche",
+                style: "gift-bordeaux",
+                span: "col-span-1"
+            },
+            {
+                day: 21,
+                title: "Vasco Rossi — Come Nelle Favole",
+                text: "Non l'ho mai detto a nessuno, però ne sono sicuro:\nQuello che potremmo fare io e te non si può neanche immaginare...\nCome nelle favole 🎶",
+                type: "spotify",
+                songTitle: "Come Nelle Favole",
+                songArtist: "Vasco Rossi",
+                spotifyUrl: "https://open.spotify.com/search/Come%20Nelle%20Favole%20Vasco%20Rossi",
+                style: "gift-red",
+                span: "col-span-1"
+            },
+            {
+                day: 22,
+                title: "I nostri occhi",
+                text: "Guardarsi e riconoscersi sempre 👀🤎💙",
+                type: "photo",
+                photoHint: "Carica la foto ravvicinata dei vostri occhi",
+                style: "gift-cream",
+                span: "col-span-1"
+            },
+        function initApp() {
+            // Forza sempre la visualizzazione della busta sigillata ("C'è un regalo per te") all'apertura della pagina
+            const overlay = document.getElementById('envelope-overlay');
+            if (overlay) {
+                overlay.style.display = 'flex';
+                overlay.classList.remove('opened', 'fade-out', 'hidden');
+            }
+            const calendarMain = document.getElementById('calendar-container');
+            if (calendarMain) {
+                calendarMain.classList.add('opacity-0');
+            }
+            // Chiude eventuali cartoline rimaste aperte al momento del salvataggio
+            const cardModal = document.getElementById('card-modal');
+            if (cardModal) {
+                cardModal.classList.add('hidden');
+                cardModal.style.display = 'none';
+            }
+        ];
+
+        // Stato dell'applicazione
+        let previewMode = false;
+        let currentOpenDay = null;
+        let savedPhotos = { ...EMBEDDED_PHOTOS };
+
+        // Database IndexedDB ad alta capacità per non perdere mai le foto al ricaricamento
+        const DB_NAME = 'PrinciAdventDB';
+        const STORE_NAME = 'photos';
+
+        function openPhotoDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(DB_NAME, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME);
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        // Carica foto da IndexedDB o da quelle incorporate nel file esportato
+        async function loadPhotosFromStorage() {
+            savedPhotos = { ...EMBEDDED_PHOTOS };
+            try {
+                const db = await openPhotoDB();
+                const tx = db.transaction(STORE_NAME, 'readonly');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.openCursor();
+                req.onsuccess = (e) => {
+                    const cursor = e.target.result;
+                    if (cursor) {
+                        savedPhotos[cursor.key] = cursor.value;
+                        cursor.continue();
+                    } else {
+                        renderGrid();
+                    }
+                };
+            } catch (e) {
+                console.warn("Errore lettura IndexedDB:", e);
+            }
+        }
+
+        async function savePhotoToStorage(day, dataUrl) {
+            savedPhotos[day] = dataUrl;
+            try {
+                const db = await openPhotoDB();
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                tx.objectStore(STORE_NAME).put(dataUrl, Number(day));
+            } catch (e) {
+                console.warn("Errore salvataggio IndexedDB:", e);
+            }
+        }
+
+        // Controllo se una porta (1..24) è sbloccata in base a data e ora locale (dalle 08:00 del giorno N dicembre)
+        function isDayUnlocked(dayNum) {
+            if (previewMode) return true;
+
+            const now = new Date();
+            const month = now.getMonth(); // 0 = Gennaio, 11 = Dicembre
+            const date = now.getDate();
+            const hour = now.getHours();
+
+            // Se siamo a Dicembre (mese 11):
+            if (month === 11) {
+                if (date > dayNum) return true;
+                if (date === dayNum && hour >= 8) return true;
+                return false;
+            }
+
+            // Se siamo in Gennaio o oltre (dopo Natale), tutte sbloccate
+            if (month < 10) return true;
+
+            // Se siamo a Novembre (mese 10), ancora tutte bloccate finché non arriva Dicembre
+            return false;
+        }
+
+        // Calcola la data target esatta per il giorno N dicembre alle 08:00
+        function getTargetDateForDay(dayNum) {
+            const now = new Date();
+            let year = now.getFullYear();
+            // Se siamo a gennaio-ottobre, puntiamo a dicembre dello stesso anno; se novembre/dicembre, anno corrente
+            return new Date(year, 11, dayNum, 8, 0, 0, 0);
+        }
+
+        // Formatta tempo rimanente leggibile in italiano
+        function formatTimeRemaining(targetDate) {
+            const now = new Date();
+            const diff = targetDate - now;
+            if (diff <= 0) return "Sbloccata ora!";
+
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+            const mins = Math.floor((diff / (1000 * 60)) % 60);
+
+            if (days > 0) {
+                return `Mancano ${days} giorn${days === 1 ? 'o' : 'i'}, ${hours} ore e ${mins} min`;
+            }
+            return `Mancano ${hours} ore e ${mins} minuti`;
+        }
+
+        // Aggiorna banner e conto alla rovescia superiore
+        function updateCountdownBanner() {
+            const now = new Date();
+            const month = now.getMonth();
+            const date = now.getDate();
+            const hour = now.getHours();
+
+            const countdownEl = document.getElementById('countdown-text');
+            const bannerTextEl = document.getElementById('status-banner-text');
+
+            if (previewMode) {
+                countdownEl.textContent = "Modalità Anteprima Zottel attiva: tutte le 24 porte sono aperte";
+                bannerTextEl.textContent = "Anteprima attiva — Puoi testare e caricare le foto";
+                return;
+            }
+
+            if (month === 10) {
+                const dec1 = getTargetDateForDay(1);
+                countdownEl.textContent = `La prima porta si apre il 1° dicembre alle 08:00 • ${formatTimeRemaining(dec1)}`;
+                bannerTextEl.textContent = "In attesa del 1° dicembre ore 08:00 ✨";
+            } else if (month === 11 && date <= 24) {
+                if (hour >= 8) {
+                    bannerTextEl.textContent = `${date} dicembre • La porta ${date} è aperta ☀️`;
+                    if (date < 24) {
+                        const nextDoor = getTargetDateForDay(date + 1);
+                        countdownEl.textContent = `Porta ${date} disponibile! Prossima porta domani alle 08:00 (${formatTimeRemaining(nextDoor)})`;
+                    } else {
+                        countdownEl.textContent = "È il 24 Dicembre! Tutte le 24 porte sono aperte 🛫🌍";
+                    }
+                } else {
+                    const today8 = getTargetDateForDay(date);
+                    bannerTextEl.textContent = `${date} dicembre • La porta ${date} si apre alle 08:00`;
+                    countdownEl.textContent = `La porta ${date} si sblocca stamattina alle 08:00 • ${formatTimeRemaining(today8)}`;
+                }
+            } else {
+                countdownEl.textContent = "Buon viaggio e buone feste, Princi & Zottel ❤️";
+                bannerTextEl.textContent = "Tutte le 24 porte sono sbloccate";
+            }
+        }
+
+        // Transizione dalla busta al calendario
+        function openEnvelope() {
+            const env = document.getElementById('envelope-box');
+            env.classList.add('envelope-open');
+
+            setTimeout(() => {
+                document.getElementById('screen-envelope').classList.add('hidden-screen');
+                const cal = document.getElementById('screen-calendar');
+                cal.classList.remove('hidden-screen');
+                renderGrid();
+                updateCountdownBanner();
+            }, 650);
+        }
+
+        // Disegna la griglia delle 24 caselle
+        function renderGrid() {
+            const grid = document.getElementById('advent-grid');
+            grid.innerHTML = '';
+
+            const now = new Date();
+            const isDec = now.getMonth() === 11;
+            const todayNum = isDec ? now.getDate() : -1;
+
+            ADVENT_DAYS.forEach(item => {
+                const unlocked = isDayUnlocked(item.day);
+                const isToday = (item.day === todayNum && now.getHours() >= 8);
+                const hasPhoto = Boolean(savedPhotos[item.day]);
+
+                const card = document.createElement('div');
+                card.className = `gift-box ${item.style} ${item.span} p-3 flex flex-col justify-between select-none ${isToday ? 'gift-unlocked-glow' : ''}`;
+                card.onclick = () => handleDayClick(item);
+
+                if (item.day === 24) {
+                    // Casella 24 Grande e Dorata
+                    card.innerHTML = `
+                        <div class="relative z-10 flex items-center justify-between">
+                            <span class="text-[11px] font-bold tracking-widest uppercase opacity-90">IL GRANDE GIORNO</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full bg-white/40 font-semibold">
+                                ${unlocked ? 'Aperto ✨' : '24 Dic • 08:00'}
+                            </span>
+                        </div>
+                        <div class="relative z-10 my-auto flex items-center justify-center">
+                            <div class="w-10 h-10 rounded-full bg-white/50 flex items-center justify-center shadow-sm">
+                                🛫
+                            </div>
+                        </div>
+                        <div class="relative z-10 flex items-end justify-between">
+                            <span class="font-serif-display text-5xl font-bold leading-none">24</span>
+                            <span class="text-xs font-semibold opacity-90">Bologna → Marrakech</span>
+                        </div>
+                    `;
+                } else {
+                    card.innerHTML = `
+                        <div class="relative z-10 flex items-center justify-between">
+                            ${isToday ? '<span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-300 text-[#4a0a12]">OGGI</span>' : '<span></span>'}
+                            <span class="text-xs opacity-75">
+                                ${unlocked ? (hasPhoto ? '📸' : '✨') : '🔒'}
+                            </span>
+                        </div>
+                        <div class="relative z-10 flex items-end justify-between mt-auto">
+                            <span class="font-serif-display text-2xl sm:text-3xl font-bold leading-none">${item.day}</span>
+                            ${item.day === 1 ? '<span class="text-[11px] font-medium opacity-85 truncate max-w-[110px]">Letterina 🩶</span>' : ''}
+                            ${item.day === 3 ? '<span class="text-[11px] font-medium opacity-85">🎵</span>' : ''}
+                            ${item.day === 8 ? '<span class="text-[11px] font-medium opacity-85">📍</span>' : ''}
+                            ${item.day === 21 ? '<span class="text-[11px] font-medium opacity-85">🎶</span>' : ''}
+                        </div>
+                    `;
+                }
+
+                grid.appendChild(card);
+            });
+        }
+
+        // Click su una casella del calendario
+        function handleDayClick(item) {
+            if (!isDayUnlocked(item.day)) {
+                openLockedModal(item.day);
+                return;
+            }
+            openPostcardModal(item);
+        }
+
+        // Modale casella bloccata
+        function openLockedModal(dayNum) {
+            const target = getTargetDateForDay(dayNum);
+            document.getElementById('locked-modal-title').textContent = `Porta ${dayNum} ancora chiusa 🤫`;
+            document.getElementById('locked-modal-msg').textContent = `Amore mio, questa sorpresa si sbloccherà il ${dayNum} dicembre alle ore 08:00 del mattino!`;
+            document.getElementById('locked-modal-timer').textContent = formatTimeRemaining(target);
+            document.getElementById('locked-modal').classList.remove('hidden-screen');
+        }
+
+        function closeLockedModal() {
+            document.getElementById('locked-modal').classList.add('hidden-screen');
+        }
+
+        // Modale cartolina aperta
+        function openPostcardModal(item) {
+            currentOpenDay = item.day;
+            document.getElementById('modal-day-badge').textContent = item.day;
+            document.getElementById('modal-door-label').textContent = `PORTA ${item.day}`;
+            document.getElementById('modal-date-label').textContent = `${item.day} dicembre`;
+            document.getElementById('modal-title').textContent = item.title;
+            document.getElementById('modal-text').textContent = item.text;
+
+            renderPostcardVisual(item);
+            document.getElementById('postcard-modal').classList.remove('hidden-screen');
+        }
+
+        function closePostcardModal() {
+            document.getElementById('postcard-modal').classList.add('hidden-screen');
+            currentOpenDay = null;
+            renderGrid();
+        }
+
+        // Costruisce l'elemento visivo della cartolina (Foto caricata, Lettera, Spotify, Coordinate o Biglietto Volo)
+        function renderPostcardVisual(item) {
+            const container = document.getElementById('modal-visual-container');
+            const customImg = savedPhotos[item.day];
+
+            // Se l'utente ha caricato una foto per questo giorno, mostrala subito
+            if (customImg) {
+                container.innerHTML = `
+                    <div class="relative rounded-2xl overflow-hidden shadow-md border border-[#e3d4c2] bg-black/5">
+                        <img src="${customImg}" alt="${item.title}" class="w-full max-h-[380px] object-contain mx-auto bg-[#1b1213]">
+                        ${item.type === 'spotify' ? renderSpotifyMiniBar(item) : ''}
+                        ${item.type === 'coordinates' ? renderMapsMiniBar(item) : ''}
+                    </div>
+                `;
+                return;
+            }
+
+            // Altrimenti mostra la grafica tematica su misura per ciascun tipo
+            if (item.type === 'letter') {
+                container.innerHTML = `
+                    <div class="rounded-2xl bg-gradient-to-br from-[#fffdf9] to-[#f4e8d8] p-5 border border-[#e3d2bc] shadow-inner text-center">
+                        <div class="w-12 h-12 rounded-full bg-[#590d16]/10 text-[#590d16] mx-auto flex items-center justify-center mb-2 text-2xl">
+                            💌
+                        </div>
+                        <p class="font-serif-italic italic text-lg text-[#590d16] font-semibold">
+                            "Un buongiorno speciale per iniziare questo mese insieme..."
+                        </p>
+                        <p class="text-[11px] text-[#8c6d62] mt-1">Amsterdam • Africa • Spagna</p>
+                    </div>
+                `;
+            } else if (item.type === 'spotify') {
+                container.innerHTML = `
+                    <div class="rounded-2xl bg-[#191414] text-white p-4 shadow-md border border-white/10">
+                        <div class="flex items-center gap-3.5 mb-3">
+                            <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-[#1DB954] to-[#0f6b30] flex items-center justify-center shrink-0 shadow text-2xl">
+                                🎵
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-[#1DB954]">Spotify • Brano Dedicato</span>
+                                <h5 class="font-bold text-base truncate">${item.songTitle}</h5>
+                                <p class="text-xs text-gray-300 truncate">${item.songArtist}</p>
+                            </div>
+                        </div>
+                        <!-- Onda sonora animata -->
+                        <div class="flex items-center justify-between gap-3 bg-white/10 rounded-xl px-3.5 py-2.5">
+                            <div class="flex items-center gap-1 h-5">
+                                <span class="wave-bar w-1 h-3 bg-[#1DB954] rounded-full" style="animation-delay:0.0s"></span>
+                                <span class="wave-bar w-1 h-5 bg-[#1DB954] rounded-full" style="animation-delay:0.2s"></span>
+                                <span class="wave-bar w-1 h-4 bg-[#1DB954] rounded-full" style="animation-delay:0.4s"></span>
+                                <span class="wave-bar w-1 h-5 bg-[#1DB954] rounded-full" style="animation-delay:0.1s"></span>
+                                <span class="wave-bar w-1 h-3 bg-[#1DB954] rounded-full" style="animation-delay:0.3s"></span>
+                                <span class="wave-bar w-1 h-4 bg-[#1DB954] rounded-full" style="animation-delay:0.5s"></span>
+                            </div>
+                            <a href="${item.spotifyUrl}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-full bg-[#1DB954] hover:bg-[#1ed760] text-black font-bold text-xs transition">
+                                Ascolta su Spotify ↗
+                            </a>
+                        </div>
+                    </div>
+                `;
+            } else if (item.type === 'coordinates') {
+                container.innerHTML = `
+                    <div class="rounded-2xl bg-gradient-to-br from-[#fdf8ee] to-[#f7e7b4] p-4 border border-[#e6cf8b] shadow-sm text-center">
+                        <div class="text-2xl mb-1">🌼📍</div>
+                        <p class="text-[10px] font-bold tracking-widest uppercase text-[#7a5c12]">Coordinate del primo bacio</p>
+                        <p class="font-mono text-sm font-bold text-[#3d2b05] mt-1">${item.coordsRaw}</p>
+                        <a href="${item.mapsUrl}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#590d16] text-white text-xs font-semibold shadow hover:bg-[#741521] transition">
+                            <span>Apri il luogo su Google Maps ↗</span>
+                        </a>
+                    </div>
+                `;
+            } else if (item.type === 'flight') {
+                container.innerHTML = `
+                    <div class="rounded-2xl bg-[#18181b] text-white p-4 shadow-lg border border-[#d4af37]/50">
+                        <div class="flex items-center justify-between border-b border-white/15 pb-3 mb-3">
+                            <div>
+                                <span class="text-[10px] uppercase tracking-widest text-[#e7c873] font-bold">CARTA D'IMBARCO SPECIALE</span>
+                                <h5 class="font-serif-display text-lg font-bold">Bologna → Marrakech</h5>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-lg bg-[#e7c873]/20 text-[#e7c873] font-bold text-xs">KLM • KL1664</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 text-center bg-white/5 rounded-xl p-3 mb-3">
+                            <div>
+                                <p class="text-[10px] text-gray-400">PARTENZA</p>
+                                <p class="text-lg font-bold">BLQ</p>
+                                <p class="text-[11px] text-gray-300">24 Dic • 13:00</p>
+                            </div>
+                            <div class="flex flex-col items-center justify-center">
+                                <span class="text-lg">✈️</span>
+                                <span class="text-[10px] text-[#e7c873]">2 Passeggeri</span>
+                            </div>
+                            <div>
+                                <p class="text-[10px] text-gray-400">DESTINAZIONE</p>
+                                <p class="text-lg font-bold">RAK</p>
+                                <p class="text-[11px] text-gray-300">Amsterdam + Caldo</p>
+                            </div>
+                        </div>
+                        <button onclick="triggerPhotoUpload()" class="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-[11px] text-gray-200 transition">
+                            + Aggiungi lo screenshot della prenotazione
+                        </button>
+                    </div>
+                `;
+            } else {
+                // Placeholder fotografico cliccabile per caricare subito la foto del giorno
+                container.innerHTML = `
+                    <div onclick="triggerPhotoUpload()" class="cursor-pointer rounded-2xl border-2 border-dashed border-[#d4bfa8] bg-[#f7efe6] hover:bg-[#f2e5d7] p-6 text-center transition">
+                        <div class="w-11 h-11 rounded-full bg-[#590d16]/10 text-[#590d16] mx-auto flex items-center justify-center mb-2">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            </svg>
+                        </div>
+                        <p class="text-xs font-semibold text-[#590d16]">Tocca per inserire la foto del giorno ${item.day}</p>
+                        <p class="text-[11px] text-[#7c6259] mt-1">${item.photoHint || 'Scegli dalla galleria del telefono'}</p>
+                    </div>
+                `;
+            }
+        }
+
+        function renderSpotifyMiniBar(item) {
+            return `
+                <div class="bg-[#191414] text-white px-3.5 py-2.5 flex items-center justify-between">
+                    <div class="min-w-0 pr-2">
+                        <p class="text-xs font-bold truncate">${item.songTitle}</p>
+                        <p class="text-[10px] text-gray-300 truncate">${item.songArtist}</p>
+                    </div>
+                    <a href="${item.spotifyUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-full bg-[#1DB954] text-black font-bold text-[11px] shrink-0">
+                        Spotify ↗
+                    </a>
+                </div>
+            `;
+        }
+
+        function renderMapsMiniBar(item) {
+            return `
+                <div class="bg-[#fcf9f5] px-3.5 py-2 border-t border-[#e6d8c8] flex items-center justify-between">
+                    <span class="font-mono text-[11px] font-semibold text-[#590d16]">${item.coordsRaw}</span>
+                    <a href="${item.mapsUrl}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-[#9e141f] underline">
+                        Vedi su Maps ↗
+                    </a>
+                </div>
+            `;
+        }
+
+        // Upload foto dal dispositivo con compressione automatica per mantenere leggero il file HTML
+        function triggerPhotoUpload() {
+            document.getElementById('photo-upload-input').click();
+        }
+
+        function handlePhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file || !currentOpenDay) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    // Ridimensiona max 900px per mantenere veloce l'esportazione
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 900;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.80);
+                    savePhotoToStorage(currentOpenDay, compressedDataUrl);
+
+                    const item = ADVENT_DAYS.find(d => d.day === currentOpenDay);
+                    if (item) renderPostcardVisual(item);
+                    renderGrid();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        // Attiva/disattiva Modalità Anteprima Zottel
+        function togglePreviewMode() {
+            previewMode = !previewMode;
+            const dot = document.getElementById('preview-dot');
+            const label = document.getElementById('preview-btn-label');
+
+            if (previewMode) {
+                dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+                label.textContent = "Anteprima Zottel: ON";
+            } else {
+                dot.className = "w-2 h-2 rounded-full bg-amber-400";
+                label.textContent = "Anteprima Zottel: OFF";
+            }
+
+            updateCountdownBanner();
+            renderGrid();
+        }
+
+        // =========================================================
+        // GENERAZIONE QR CODE & ESPORTAZIONE FILE HTML CON FOTO
+        // =========================================================
+        let qrInstance = null;
+
+        function openQrModal() {
+            document.getElementById('qr-modal').classList.remove('hidden-screen');
+            const input = document.getElementById('qr-url-input');
+            if (!input.value && window.location.href.startsWith('http')) {
+                input.value = window.location.href;
+            }
+            generateCustomQr();
+        }
+
+        function closeQrModal() {
+            document.getElementById('qr-modal').classList.add('hidden-screen');
+        }
+
+        function generateCustomQr() {
+            const container = document.getElementById('qrcode-container');
+            container.innerHTML = '';
+            const rawUrl = document.getElementById('qr-url-input').value.trim() || "https://per-la-mia-princi.netlify.app";
+
+            qrInstance = new QRCode(container, {
+                text: rawUrl,
+                width: 190,
+                height: 190,
+                colorDark: "#590d16",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        }
+
+        function downloadQrImage() {
+            const canvas = document.querySelector('#qrcode-container canvas');
+            const img = document.querySelector('#qrcode-container img');
+            let dataUrl = '';
+
+            if (canvas) {
+                dataUrl = canvas.toDataURL("image/png");
+            } else if (img) {
+                dataUrl = img.src;
+            }
+
+            if (!dataUrl) return;
+            const link = document.createElement('a');
+            link.download = 'QR_Code_Per_La_Mia_Princi.png';
+            link.href = dataUrl;
+            link.click();
+        }
+
+        // Esporta l'intero sito HTML incorporando tutte le foto caricate da Zottel
+        function exportHtmlWithPhotos() {
+            // Crea una copia pulita dello stato iniziale (busta chiusa, nessuna cartolina aperta, anteprima OFF)
+            const cloneDoc = document.documentElement.cloneNode(true);
+            
+            // Ripristina schermata busta chiusa
+            const envScreen = cloneDoc.querySelector('#screen-envelope');
+            if (envScreen) envScreen.classList.remove('hidden-screen');
+            const envBox = cloneDoc.querySelector('#envelope-box');
+            if (envBox) envBox.classList.remove('envelope-open');
+            
+            // Nasconde calendario e tutte le modali aperte
+            const calScreen = cloneDoc.querySelector('#screen-calendar');
+            if (calScreen) calScreen.classList.add('hidden-screen');
+            ['#postcard-modal', '#locked-modal', '#qr-modal', '#export-code-modal'].forEach(sel => {
+                const el = cloneDoc.querySelector(sel);
+                if (el) el.classList.add('hidden-screen');
+            });
+
+            // Ripristina pulsante Anteprima Zottel su OFF
+            const prevDot = cloneDoc.querySelector('#preview-dot');
+            if (prevDot) prevDot.className = "w-2 h-2 rounded-full bg-amber-400";
+            const prevLabel = cloneDoc.querySelector('#preview-btn-label');
+            if (prevLabel) prevLabel.textContent = "Anteprima Zottel: OFF";
+
+            let fullHtml = "<!DOCTYPE html>\n" + cloneDoc.outerHTML;
+            const serializedPhotos = JSON.stringify(savedPhotos);
+            fullHtml = fullHtml.replace(
+                /const EMBEDDED_PHOTOS = \{[\s\S]*?\};/,
+                `const EMBEDDED_PHOTOS = ${serializedPhotos};`
+            );
+
+            // Mostra subito la finestra con il codice copiabile (funziona sempre su iPhone)
+// ... existing code ... -->
