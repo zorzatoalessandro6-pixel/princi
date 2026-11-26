@@ -812,35 +812,37 @@
                 style: "gift-cream",
                 span: "col-span-1"
             },
-        function initApp() {
-            // Forza sempre la visualizzazione della busta sigillata ("C'è un regalo per te") all'apertura della pagina
-            const overlay = document.getElementById('envelope-overlay');
-            if (overlay) {
-                overlay.style.display = 'flex';
-                overlay.classList.remove('opened', 'fade-out', 'hidden');
-            }
-            const calendarMain = document.getElementById('calendar-container');
-            if (calendarMain) {
-                calendarMain.classList.add('opacity-0');
-            }
-            // Chiude eventuali cartoline rimaste aperte al momento del salvataggio
-            const cardModal = document.getElementById('card-modal');
-            if (cardModal) {
-                cardModal.classList.add('hidden');
-                cardModal.style.display = 'none';
+            {
+                day: 23,
+                title: "Quasi ci siamo...",
+                text: "Domani mattina alle 08:00 si apre l'ultima porta... prepara la valigia e il cuore 🧳✨",
+                type: "photo",
+                photoHint: "Carica una vostra foto prima della partenza",
+                style: "gift-bordeaux",
+                span: "col-span-1"
+            },
+            {
+                day: 24,
+                title: "IL GRANDE GIORNO 🛫",
+                text: "Hai preparato la valigia??? Si parte 🛫 Prima mercatini natalizi ad Amsterdam e poi al caldo a Marrakech! 🌍☀️",
+                type: "flight",
+                style: "gift-gold-24",
+                span: "col-span-3"
             }
         ];
 
         // Stato dell'applicazione
         let previewMode = false;
-        let currentOpenDay = null;
-        let savedPhotos = { ...EMBEDDED_PHOTOS };
+        let activeDay = null;
+        let photosMap = { ...EMBEDDED_PHOTOS };
+        let openedDays = JSON.parse(localStorage.getItem('princi_opened_days') || '[]');
+        let qrInstance = null;
 
-        // Database IndexedDB ad alta capacità per non perdere mai le foto al ricaricamento
+        // Caricamento foto salvate in IndexedDB
         const DB_NAME = 'PrinciAdventDB';
         const STORE_NAME = 'photos';
 
-        function openPhotoDB() {
+        function openDB() {
             return new Promise((resolve, reject) => {
                 const req = indexedDB.open(DB_NAME, 1);
                 req.onupgradeneeded = (e) => {
@@ -854,191 +856,167 @@
             });
         }
 
-        // Carica foto da IndexedDB o da quelle incorporate nel file esportato
         async function loadPhotosFromStorage() {
-            savedPhotos = { ...EMBEDDED_PHOTOS };
             try {
-                const db = await openPhotoDB();
+                const db = await openDB();
                 const tx = db.transaction(STORE_NAME, 'readonly');
                 const store = tx.objectStore(STORE_NAME);
-                const req = store.openCursor();
-                req.onsuccess = (e) => {
-                    const cursor = e.target.result;
-                    if (cursor) {
-                        savedPhotos[cursor.key] = cursor.value;
-                        cursor.continue();
-                    } else {
-                        renderGrid();
-                    }
+                const req = store.getAllKeys();
+                req.onsuccess = () => {
+                    const keys = req.result || [];
+                    keys.forEach(k => {
+                        const getReq = store.get(k);
+                        getReq.onsuccess = () => {
+                            if (getReq.result) {
+                                photosMap[k] = getReq.result;
+                                renderGrid();
+                            }
+                        };
+                    });
                 };
-            } catch (e) {
-                console.warn("Errore lettura IndexedDB:", e);
+            } catch (err) {
+                console.warn("IndexedDB non disponibile:", err);
             }
         }
 
         async function savePhotoToStorage(day, dataUrl) {
-            savedPhotos[day] = dataUrl;
+            photosMap[day] = dataUrl;
             try {
-                const db = await openPhotoDB();
+                const db = await openDB();
                 const tx = db.transaction(STORE_NAME, 'readwrite');
-                tx.objectStore(STORE_NAME).put(dataUrl, Number(day));
-            } catch (e) {
-                console.warn("Errore salvataggio IndexedDB:", e);
+                tx.objectStore(STORE_NAME).put(dataUrl, day);
+            } catch (err) {
+                console.warn("Errore salvataggio foto:", err);
             }
         }
 
-        // Controllo se una porta (1..24) è sbloccata in base a data e ora locale (dalle 08:00 del giorno N dicembre)
-        function isDayUnlocked(dayNum) {
-            if (previewMode) return true;
-
+        // Logica Data/Ora reale: sblocco alle 08:00 del giorno corrispondente di Dicembre
+        function getUnlockDateForDay(dayNumber) {
             const now = new Date();
-            const month = now.getMonth(); // 0 = Gennaio, 11 = Dicembre
-            const date = now.getDate();
-            const hour = now.getHours();
+            const year = now.getFullYear();
+            // Mese 11 = Dicembre (0-indexed)
+            return new Date(year, 11, dayNumber, 8, 0, 0, 0);
+        }
 
-            // Se siamo a Dicembre (mese 11):
-            if (month === 11) {
-                if (date > dayNum) return true;
-                if (date === dayNum && hour >= 8) return true;
-                return false;
+        function isDayUnlocked(dayNumber) {
+            if (previewMode) return true;
+            const now = new Date();
+            // Se siamo a Dicembre (mese 11)
+            if (now.getMonth() === 11) {
+                const unlockTime = getUnlockDateForDay(dayNumber);
+                return now >= unlockTime;
             }
-
-            // Se siamo in Gennaio o oltre (dopo Natale), tutte sbloccate
-            if (month < 10) return true;
-
-            // Se siamo a Novembre (mese 10), ancora tutte bloccate finché non arriva Dicembre
+            // Prima di dicembre tutte bloccate
             return false;
         }
 
-        // Calcola la data target esatta per il giorno N dicembre alle 08:00
-        function getTargetDateForDay(dayNum) {
-            const now = new Date();
-            let year = now.getFullYear();
-            // Se siamo a gennaio-ottobre, puntiamo a dicembre dello stesso anno; se novembre/dicembre, anno corrente
-            return new Date(year, 11, dayNum, 8, 0, 0, 0);
-        }
-
-        // Formatta tempo rimanente leggibile in italiano
-        function formatTimeRemaining(targetDate) {
+        function formatRemainingTime(targetDate) {
             const now = new Date();
             const diff = targetDate - now;
             if (diff <= 0) return "Sbloccata ora!";
-
             const days = Math.floor(diff / (1000 * 60 * 60 * 24));
             const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-            const mins = Math.floor((diff / (1000 * 60)) % 60);
-
+            const mins = Math.floor((diff / 1000 / 60) % 60);
             if (days > 0) {
                 return `Mancano ${days} giorn${days === 1 ? 'o' : 'i'}, ${hours} ore e ${mins} min`;
             }
-            return `Mancano ${hours} ore e ${mins} minuti`;
+            return `Mancano ${hours} ore e ${mins} minuti (alle 08:00)`;
         }
 
-        // Aggiorna banner e conto alla rovescia superiore
         function updateCountdownBanner() {
             const now = new Date();
-            const month = now.getMonth();
-            const date = now.getDate();
-            const hour = now.getHours();
-
-            const countdownEl = document.getElementById('countdown-text');
-            const bannerTextEl = document.getElementById('status-banner-text');
-
+            const el = document.getElementById('countdown-text');
             if (previewMode) {
-                countdownEl.textContent = "Modalità Anteprima Zottel attiva: tutte le 24 porte sono aperte";
-                bannerTextEl.textContent = "Anteprima attiva — Puoi testare e caricare le foto";
+                el.innerHTML = "🔓 <strong>Modalità Anteprima Zottel attiva</strong> — Tutte le 24 porte sono aperte";
                 return;
             }
 
-            if (month === 10) {
-                const dec1 = getTargetDateForDay(1);
-                countdownEl.textContent = `La prima porta si apre il 1° dicembre alle 08:00 • ${formatTimeRemaining(dec1)}`;
-                bannerTextEl.textContent = "In attesa del 1° dicembre ore 08:00 ✨";
-            } else if (month === 11 && date <= 24) {
-                if (hour >= 8) {
-                    bannerTextEl.textContent = `${date} dicembre • La porta ${date} è aperta ☀️`;
-                    if (date < 24) {
-                        const nextDoor = getTargetDateForDay(date + 1);
-                        countdownEl.textContent = `Porta ${date} disponibile! Prossima porta domani alle 08:00 (${formatTimeRemaining(nextDoor)})`;
-                    } else {
-                        countdownEl.textContent = "È il 24 Dicembre! Tutte le 24 porte sono aperte 🛫🌍";
+            if (now.getMonth() < 11) {
+                const dec1 = new Date(now.getFullYear(), 11, 1, 8, 0, 0);
+                el.textContent = `⏳ La prima sorpresa si apre il 1° Dicembre alle 08:00 (${formatRemainingTime(dec1)})`;
+            } else if (now.getMonth() === 11) {
+                let nextDay = null;
+                for (let d = 1; d <= 24; d++) {
+                    if (!isDayUnlocked(d)) {
+                        nextDay = d;
+                        break;
                     }
-                } else {
-                    const today8 = getTargetDateForDay(date);
-                    bannerTextEl.textContent = `${date} dicembre • La porta ${date} si apre alle 08:00`;
-                    countdownEl.textContent = `La porta ${date} si sblocca stamattina alle 08:00 • ${formatTimeRemaining(today8)}`;
                 }
-            } else {
-                countdownEl.textContent = "Buon viaggio e buone feste, Princi & Zottel ❤️";
-                bannerTextEl.textContent = "Tutte le 24 porte sono sbloccate";
+                if (nextDay) {
+                    const target = getUnlockDateForDay(nextDay);
+                    el.textContent = `✨ Prossima porta (#${nextDay}): ${formatRemainingTime(target)}`;
+                } else {
+                    el.textContent = "🎄 Tutte le 24 porte sono sbloccate! Buon viaggio amore mio 🛫";
+                }
             }
         }
 
-        // Transizione dalla busta al calendario
+        // Apertura busta iniziale
         function openEnvelope() {
-            const env = document.getElementById('envelope-box');
-            env.classList.add('envelope-open');
-
+            const envBox = document.getElementById('envelope-box');
+            envBox.classList.add('envelope-open');
             setTimeout(() => {
                 document.getElementById('screen-envelope').classList.add('hidden-screen');
-                const cal = document.getElementById('screen-calendar');
-                cal.classList.remove('hidden-screen');
+                document.getElementById('screen-calendar').classList.remove('hidden-screen');
                 renderGrid();
                 updateCountdownBanner();
             }, 650);
         }
 
-        // Disegna la griglia delle 24 caselle
+        // Render della griglia 24 caselle
         function renderGrid() {
             const grid = document.getElementById('advent-grid');
             grid.innerHTML = '';
 
-            const now = new Date();
-            const isDec = now.getMonth() === 11;
-            const todayNum = isDec ? now.getDate() : -1;
-
             ADVENT_DAYS.forEach(item => {
                 const unlocked = isDayUnlocked(item.day);
-                const isToday = (item.day === todayNum && now.getHours() >= 8);
-                const hasPhoto = Boolean(savedPhotos[item.day]);
+                const isOpened = openedDays.includes(item.day);
+                const hasCustomPhoto = Boolean(photosMap[item.day]);
 
                 const card = document.createElement('div');
-                card.className = `gift-box ${item.style} ${item.span} p-3 flex flex-col justify-between select-none ${isToday ? 'gift-unlocked-glow' : ''}`;
-                card.onclick = () => handleDayClick(item);
+                card.className = `gift-box ${item.style} ${item.span} ${unlocked ? 'gift-unlocked-glow' : ''} p-3 flex flex-col justify-between relative`;
+                card.onclick = () => handleCardClick(item);
 
                 if (item.day === 24) {
-                    // Casella 24 Grande e Dorata
                     card.innerHTML = `
-                        <div class="relative z-10 flex items-center justify-between">
-                            <span class="text-[11px] font-bold tracking-widest uppercase opacity-90">IL GRANDE GIORNO</span>
-                            <span class="text-xs px-2 py-0.5 rounded-full bg-white/40 font-semibold">
-                                ${unlocked ? 'Aperto ✨' : '24 Dic • 08:00'}
+                        <div class="flex items-center justify-between z-10">
+                            <span class="text-[10px] font-bold tracking-widest uppercase opacity-80">IL GRANDE GIORNO</span>
+                            <span class="px-2 py-0.5 rounded-full bg-black/15 text-[10px] font-semibold">
+                                ${unlocked ? 'APERTO 🛫' : '24 Dic • 08:00'}
                             </span>
                         </div>
-                        <div class="relative z-10 my-auto flex items-center justify-center">
-                            <div class="w-10 h-10 rounded-full bg-white/50 flex items-center justify-center shadow-sm">
-                                🛫
+                        <div class="my-auto flex items-center justify-center z-10">
+                            <div class="w-11 h-11 rounded-full bg-white/40 backdrop-blur-sm flex items-center justify-center shadow-sm">
+                                <span class="text-xl">🛫</span>
                             </div>
                         </div>
-                        <div class="relative z-10 flex items-end justify-between">
-                            <span class="font-serif-display text-5xl font-bold leading-none">24</span>
-                            <span class="text-xs font-semibold opacity-90">Bologna → Marrakech</span>
+                        <div class="flex items-end justify-between z-10">
+                            <span class="font-serif-display text-3xl font-bold leading-none">24</span>
+                            <span class="text-[11px] font-semibold opacity-90">Bologna → Marrakech</span>
                         </div>
                     `;
                 } else {
+                    const statusIcon = unlocked
+                        ? (isOpened
+                            ? `<span class="text-[11px] font-semibold opacity-80">✓</span>`
+                            : `<span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>`)
+                        : `<svg class="w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                           </svg>`;
+
+                    let badgeIcon = '';
+                    if (item.type === 'spotify') badgeIcon = '<span class="text-xs opacity-80">🎶</span>';
+                    if (item.type === 'coordinates') badgeIcon = '<span class="text-xs opacity-80">📍</span>';
+                    if (hasCustomPhoto && previewMode) badgeIcon = '<span class="text-[10px] bg-black/25 px-1.5 py-0.5 rounded text-white">📸</span>';
+
                     card.innerHTML = `
-                        <div class="relative z-10 flex items-center justify-between">
-                            ${isToday ? '<span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-300 text-[#4a0a12]">OGGI</span>' : '<span></span>'}
-                            <span class="text-xs opacity-75">
-                                ${unlocked ? (hasPhoto ? '📸' : '✨') : '🔒'}
-                            </span>
+                        <div class="flex items-center justify-between z-10">
+                            ${item.day === 1 ? '<span class="text-[9px] uppercase tracking-wider font-semibold opacity-85">Dicembre</span>' : '<span></span>'}
+                            ${statusIcon}
                         </div>
-                        <div class="relative z-10 flex items-end justify-between mt-auto">
+                        <div class="flex items-end justify-between z-10 mt-auto">
                             <span class="font-serif-display text-2xl sm:text-3xl font-bold leading-none">${item.day}</span>
-                            ${item.day === 1 ? '<span class="text-[11px] font-medium opacity-85 truncate max-w-[110px]">Letterina 🩶</span>' : ''}
-                            ${item.day === 3 ? '<span class="text-[11px] font-medium opacity-85">🎵</span>' : ''}
-                            ${item.day === 8 ? '<span class="text-[11px] font-medium opacity-85">📍</span>' : ''}
-                            ${item.day === 21 ? '<span class="text-[11px] font-medium opacity-85">🎶</span>' : ''}
+                            ${badgeIcon}
                         </div>
                     `;
                 }
@@ -1047,226 +1025,204 @@
             });
         }
 
-        // Click su una casella del calendario
-        function handleDayClick(item) {
+        // Click su una casella
+        function handleCardClick(item) {
             if (!isDayUnlocked(item.day)) {
-                openLockedModal(item.day);
+                const unlockDate = getUnlockDateForDay(item.day);
+                document.getElementById('locked-modal-title').textContent = `Porta ${item.day} — ${item.day} Dicembre`;
+                document.getElementById('locked-modal-msg').textContent = `Amore mio, questa sorpresa si sbloccherà il ${item.day} dicembre alle 08:00 del mattino!`;
+                document.getElementById('locked-modal-timer').textContent = formatRemainingTime(unlockDate);
+                document.getElementById('locked-modal').classList.remove('hidden-screen');
                 return;
             }
-            openPostcardModal(item);
-        }
 
-        // Modale casella bloccata
-        function openLockedModal(dayNum) {
-            const target = getTargetDateForDay(dayNum);
-            document.getElementById('locked-modal-title').textContent = `Porta ${dayNum} ancora chiusa 🤫`;
-            document.getElementById('locked-modal-msg').textContent = `Amore mio, questa sorpresa si sbloccherà il ${dayNum} dicembre alle ore 08:00 del mattino!`;
-            document.getElementById('locked-modal-timer').textContent = formatTimeRemaining(target);
-            document.getElementById('locked-modal').classList.remove('hidden-screen');
+            if (!openedDays.includes(item.day)) {
+                openedDays.push(item.day);
+                localStorage.setItem('princi_opened_days', JSON.stringify(openedDays));
+                renderGrid();
+            }
+
+            openPostcardModal(item);
         }
 
         function closeLockedModal() {
             document.getElementById('locked-modal').classList.add('hidden-screen');
         }
 
-        // Modale cartolina aperta
+        // Apertura Cartolina con molletta
         function openPostcardModal(item) {
-            currentOpenDay = item.day;
+            activeDay = item.day;
             document.getElementById('modal-day-badge').textContent = item.day;
             document.getElementById('modal-door-label').textContent = `PORTA ${item.day}`;
             document.getElementById('modal-date-label').textContent = `${item.day} dicembre`;
             document.getElementById('modal-title').textContent = item.title;
             document.getElementById('modal-text').textContent = item.text;
 
-            renderPostcardVisual(item);
+            const badge = document.getElementById('modal-day-badge');
+            badge.className = item.day === 24
+                ? "w-11 h-11 rounded-xl bg-[#d4af37] text-[#3d2405] font-bold text-xl flex items-center justify-center shadow-sm"
+                : "w-11 h-11 rounded-xl bg-[#c9222e] text-white font-bold text-xl flex items-center justify-center shadow-sm";
+
+            const visualContainer = document.getElementById('modal-visual-container');
+            visualContainer.innerHTML = '';
+
+            const savedPhoto = photosMap[item.day];
+
+            if (item.type === 'spotify') {
+                visualContainer.innerHTML = `
+                    <div class="rounded-2xl bg-[#191414] text-white p-4 shadow-lg border border-white/10">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-[#1DB954] to-[#0f6b30] flex items-center justify-center shrink-0 shadow">
+                                <svg class="w-8 h-8 text-white fill-current" viewBox="0 0 24 24">
+                                    <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+                                </svg>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-[10px] uppercase tracking-widest text-[#1DB954] font-bold">La nostra colonna sonora</p>
+                                <h5 class="font-bold text-base truncate mt-0.5">${item.songTitle}</h5>
+                                <p class="text-xs text-gray-300 truncate">${item.songArtist}</p>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 flex items-center justify-center gap-1 h-7 px-2">
+                            ${Array.from({length: 26}).map((_, idx) => {
+                                const heights = [35, 65, 90, 50, 80, 100, 60, 40, 85, 95, 55, 75, 45, 90, 70, 50, 85, 60, 95, 40, 75, 85, 55, 70, 45, 35];
+                                const h = heights[idx % heights.length];
+                                const delay = (idx * 0.08).toFixed(2);
+                                return `<span class="wave-bar w-1 bg-[#1DB954] rounded-full" style="height:${h}%; animation-delay:${delay}s"></span>`;
+                            }).join('')}
+                        </div>
+
+                        <a href="${item.spotifyUrl}" target="_blank" rel="noopener noreferrer" class="mt-4 w-full py-2.5 px-4 rounded-full bg-[#1DB954] hover:bg-[#1ed760] text-black font-bold text-xs flex items-center justify-center gap-2 transition">
+                            <span>Ascolta su Spotify</span>
+                            <span>↗</span>
+                        </a>
+                    </div>
+                `;
+            } else if (item.type === 'coordinates') {
+                visualContainer.innerHTML = `
+                    <div class="rounded-2xl bg-gradient-to-br from-[#f8efe4] to-[#eedcc7] p-4 border border-[#dec7ad] text-center shadow-sm">
+                        <div class="w-11 h-11 rounded-full bg-[#c9222e] text-white mx-auto flex items-center justify-center mb-2 shadow">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            </svg>
+                        </div>
+                        <p class="text-[10px] uppercase tracking-widest font-bold text-[#7c1824]">Coordinate del Primo Bacio</p>
+                        <p class="font-mono text-sm sm:text-base font-bold text-[#261416] mt-1">${item.coordsDisplay}</p>
+                        <p class="font-mono text-xs text-[#6e4e52] mt-0.5">(${item.coordsRaw})</p>
+                        <a href="${item.mapsUrl}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center gap-1.5 py-2 px-4 rounded-full bg-[#590d16] text-white text-xs font-semibold hover:bg-[#741521] transition">
+                            <span>Apri su Google Maps</span>
+                            <span>↗</span>
+                        </a>
+                    </div>
+                `;
+            } else if (item.type === 'flight') {
+                visualContainer.innerHTML = `
+                    ${savedPhoto ? `
+                        <div class="mb-3 rounded-2xl overflow-hidden shadow-md border border-[#e6d8c8]">
+                            <img src="${savedPhoto}" alt="Il Grande Giorno" class="w-full max-h-72 object-contain bg-[#221113]">
+                        </div>
+                    ` : ''}
+                    <div class="rounded-2xl bg-gradient-to-br from-[#f3e1a9] via-[#e6c465] to-[#cfa33a] text-[#331e04] p-4 shadow-md border border-[#fff2c6]">
+                        <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest opacity-80 mb-2">
+                            <span>CARTA D'IMBARCO SPECIALE</span>
+                            <span>24 DICEMBRE</span>
+                        </div>
+                        <div class="flex items-center justify-between my-2">
+                            <div class="text-left">
+                                <p class="font-serif-display text-2xl font-bold">BLQ</p>
+                                <p class="text-[11px] font-medium">Bologna</p>
+                            </div>
+                            <div class="flex-1 px-3 flex flex-col items-center">
+                                <span class="text-lg">🛫</span>
+                                <div class="w-full border-t-2 border-dashed border-[#331e04]/40 my-1"></div>
+                                <span class="text-[10px] font-bold">via Amsterdam 🎄</span>
+                            </div>
+                            <div class="text-right">
+                                <p class="font-serif-display text-2xl font-bold">RAK</p>
+                                <p class="text-[11px] font-medium">Marrakech</p>
+                            </div>
+                        </div>
+                        <div class="mt-2 pt-2 border-t border-[#331e04]/15 flex justify-between text-[11px] font-semibold">
+                            <span>Passeggeri: Princi & Zottel</span>
+                            <span>Posto: Accanto ❤️</span>
+                        </div>
+                    </div>
+                `;
+            } else if (item.type === 'photo') {
+                if (savedPhoto) {
+                    visualContainer.innerHTML = `
+                        <div class="rounded-2xl overflow-hidden shadow-md border border-[#e6d8c8] bg-[#1e1012]">
+                            <img src="${savedPhoto}" alt="${item.title}" class="w-full max-h-80 object-contain mx-auto">
+                        </div>
+                    `;
+                } else {
+                    visualContainer.innerHTML = `
+                        <div onclick="triggerPhotoUpload()" class="cursor-pointer rounded-2xl border-2 border-dashed border-[#d4bfa8] bg-[#f7efe6] hover:bg-[#f1e5d6] p-6 text-center transition">
+                            <div class="w-12 h-12 rounded-full bg-[#e8d6c1] text-[#7c1824] mx-auto flex items-center justify-center mb-2">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                                </svg>
+                            </div>
+                            <p class="text-xs font-semibold text-[#590d16]">Tocca per inserire il vostro ricordo</p>
+                            <p class="text-[11px] text-[#7a5c58] mt-1">${item.photoHint || 'Seleziona la foto dalla galleria'}</p>
+                        </div>
+                    `;
+                }
+            } else if (item.type === 'letter') {
+                if (savedPhoto) {
+                    visualContainer.innerHTML = `
+                        <div class="rounded-2xl overflow-hidden shadow-md border border-[#e6d8c8]">
+                            <img src="${savedPhoto}" alt="${item.title}" class="w-full max-h-72 object-contain bg-[#1e1012]">
+                        </div>
+                    `;
+                }
+            }
+
             document.getElementById('postcard-modal').classList.remove('hidden-screen');
         }
 
         function closePostcardModal() {
             document.getElementById('postcard-modal').classList.add('hidden-screen');
-            currentOpenDay = null;
-            renderGrid();
+            activeDay = null;
         }
 
-        // Costruisce l'elemento visivo della cartolina (Foto caricata, Lettera, Spotify, Coordinate o Biglietto Volo)
-        function renderPostcardVisual(item) {
-            const container = document.getElementById('modal-visual-container');
-            const customImg = savedPhotos[item.day];
-
-            // Se l'utente ha caricato una foto per questo giorno, mostrala subito
-            if (customImg) {
-                container.innerHTML = `
-                    <div class="relative rounded-2xl overflow-hidden shadow-md border border-[#e3d4c2] bg-black/5">
-                        <img src="${customImg}" alt="${item.title}" class="w-full max-h-[380px] object-contain mx-auto bg-[#1b1213]">
-                        ${item.type === 'spotify' ? renderSpotifyMiniBar(item) : ''}
-                        ${item.type === 'coordinates' ? renderMapsMiniBar(item) : ''}
-                    </div>
-                `;
-                return;
-            }
-
-            // Altrimenti mostra la grafica tematica su misura per ciascun tipo
-            if (item.type === 'letter') {
-                container.innerHTML = `
-                    <div class="rounded-2xl bg-gradient-to-br from-[#fffdf9] to-[#f4e8d8] p-5 border border-[#e3d2bc] shadow-inner text-center">
-                        <div class="w-12 h-12 rounded-full bg-[#590d16]/10 text-[#590d16] mx-auto flex items-center justify-center mb-2 text-2xl">
-                            💌
-                        </div>
-                        <p class="font-serif-italic italic text-lg text-[#590d16] font-semibold">
-                            "Un buongiorno speciale per iniziare questo mese insieme..."
-                        </p>
-                        <p class="text-[11px] text-[#8c6d62] mt-1">Amsterdam • Africa • Spagna</p>
-                    </div>
-                `;
-            } else if (item.type === 'spotify') {
-                container.innerHTML = `
-                    <div class="rounded-2xl bg-[#191414] text-white p-4 shadow-md border border-white/10">
-                        <div class="flex items-center gap-3.5 mb-3">
-                            <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-[#1DB954] to-[#0f6b30] flex items-center justify-center shrink-0 shadow text-2xl">
-                                🎵
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-[#1DB954]">Spotify • Brano Dedicato</span>
-                                <h5 class="font-bold text-base truncate">${item.songTitle}</h5>
-                                <p class="text-xs text-gray-300 truncate">${item.songArtist}</p>
-                            </div>
-                        </div>
-                        <!-- Onda sonora animata -->
-                        <div class="flex items-center justify-between gap-3 bg-white/10 rounded-xl px-3.5 py-2.5">
-                            <div class="flex items-center gap-1 h-5">
-                                <span class="wave-bar w-1 h-3 bg-[#1DB954] rounded-full" style="animation-delay:0.0s"></span>
-                                <span class="wave-bar w-1 h-5 bg-[#1DB954] rounded-full" style="animation-delay:0.2s"></span>
-                                <span class="wave-bar w-1 h-4 bg-[#1DB954] rounded-full" style="animation-delay:0.4s"></span>
-                                <span class="wave-bar w-1 h-5 bg-[#1DB954] rounded-full" style="animation-delay:0.1s"></span>
-                                <span class="wave-bar w-1 h-3 bg-[#1DB954] rounded-full" style="animation-delay:0.3s"></span>
-                                <span class="wave-bar w-1 h-4 bg-[#1DB954] rounded-full" style="animation-delay:0.5s"></span>
-                            </div>
-                            <a href="${item.spotifyUrl}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-full bg-[#1DB954] hover:bg-[#1ed760] text-black font-bold text-xs transition">
-                                Ascolta su Spotify ↗
-                            </a>
-                        </div>
-                    </div>
-                `;
-            } else if (item.type === 'coordinates') {
-                container.innerHTML = `
-                    <div class="rounded-2xl bg-gradient-to-br from-[#fdf8ee] to-[#f7e7b4] p-4 border border-[#e6cf8b] shadow-sm text-center">
-                        <div class="text-2xl mb-1">🌼📍</div>
-                        <p class="text-[10px] font-bold tracking-widest uppercase text-[#7a5c12]">Coordinate del primo bacio</p>
-                        <p class="font-mono text-sm font-bold text-[#3d2b05] mt-1">${item.coordsRaw}</p>
-                        <a href="${item.mapsUrl}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#590d16] text-white text-xs font-semibold shadow hover:bg-[#741521] transition">
-                            <span>Apri il luogo su Google Maps ↗</span>
-                        </a>
-                    </div>
-                `;
-            } else if (item.type === 'flight') {
-                container.innerHTML = `
-                    <div class="rounded-2xl bg-[#18181b] text-white p-4 shadow-lg border border-[#d4af37]/50">
-                        <div class="flex items-center justify-between border-b border-white/15 pb-3 mb-3">
-                            <div>
-                                <span class="text-[10px] uppercase tracking-widest text-[#e7c873] font-bold">CARTA D'IMBARCO SPECIALE</span>
-                                <h5 class="font-serif-display text-lg font-bold">Bologna → Marrakech</h5>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-lg bg-[#e7c873]/20 text-[#e7c873] font-bold text-xs">KLM • KL1664</span>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2 text-center bg-white/5 rounded-xl p-3 mb-3">
-                            <div>
-                                <p class="text-[10px] text-gray-400">PARTENZA</p>
-                                <p class="text-lg font-bold">BLQ</p>
-                                <p class="text-[11px] text-gray-300">24 Dic • 13:00</p>
-                            </div>
-                            <div class="flex flex-col items-center justify-center">
-                                <span class="text-lg">✈️</span>
-                                <span class="text-[10px] text-[#e7c873]">2 Passeggeri</span>
-                            </div>
-                            <div>
-                                <p class="text-[10px] text-gray-400">DESTINAZIONE</p>
-                                <p class="text-lg font-bold">RAK</p>
-                                <p class="text-[11px] text-gray-300">Amsterdam + Caldo</p>
-                            </div>
-                        </div>
-                        <button onclick="triggerPhotoUpload()" class="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-[11px] text-gray-200 transition">
-                            + Aggiungi lo screenshot della prenotazione
-                        </button>
-                    </div>
-                `;
-            } else {
-                // Placeholder fotografico cliccabile per caricare subito la foto del giorno
-                container.innerHTML = `
-                    <div onclick="triggerPhotoUpload()" class="cursor-pointer rounded-2xl border-2 border-dashed border-[#d4bfa8] bg-[#f7efe6] hover:bg-[#f2e5d7] p-6 text-center transition">
-                        <div class="w-11 h-11 rounded-full bg-[#590d16]/10 text-[#590d16] mx-auto flex items-center justify-center mb-2">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
-                            </svg>
-                        </div>
-                        <p class="text-xs font-semibold text-[#590d16]">Tocca per inserire la foto del giorno ${item.day}</p>
-                        <p class="text-[11px] text-[#7c6259] mt-1">${item.photoHint || 'Scegli dalla galleria del telefono'}</p>
-                    </div>
-                `;
-            }
-        }
-
-        function renderSpotifyMiniBar(item) {
-            return `
-                <div class="bg-[#191414] text-white px-3.5 py-2.5 flex items-center justify-between">
-                    <div class="min-w-0 pr-2">
-                        <p class="text-xs font-bold truncate">${item.songTitle}</p>
-                        <p class="text-[10px] text-gray-300 truncate">${item.songArtist}</p>
-                    </div>
-                    <a href="${item.spotifyUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-full bg-[#1DB954] text-black font-bold text-[11px] shrink-0">
-                        Spotify ↗
-                    </a>
-                </div>
-            `;
-        }
-
-        function renderMapsMiniBar(item) {
-            return `
-                <div class="bg-[#fcf9f5] px-3.5 py-2 border-t border-[#e6d8c8] flex items-center justify-between">
-                    <span class="font-mono text-[11px] font-semibold text-[#590d16]">${item.coordsRaw}</span>
-                    <a href="${item.mapsUrl}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-[#9e141f] underline">
-                        Vedi su Maps ↗
-                    </a>
-                </div>
-            `;
-        }
-
-        // Upload foto dal dispositivo con compressione automatica per mantenere leggero il file HTML
+        // Caricamento e compressione foto dall'album dell'utente
         function triggerPhotoUpload() {
             document.getElementById('photo-upload-input').click();
         }
 
         function handlePhotoUpload(event) {
             const file = event.target.files[0];
-            if (!file || !currentOpenDay) return;
+            if (!file || !activeDay) return;
 
             const reader = new FileReader();
             reader.onload = function(e) {
                 const img = new Image();
-                img.onload = function() {
-                    // Ridimensiona max 900px per mantenere veloce l'esportazione
+                img.onload = async function() {
                     const canvas = document.createElement('canvas');
-                    const maxDim = 900;
+                    const MAX_DIM = 1100;
                     let w = img.width;
                     let h = img.height;
-                    if (w > maxDim || h > maxDim) {
+                    if (w > MAX_DIM || h > MAX_DIM) {
                         if (w > h) {
-                            h = Math.round((h * maxDim) / w);
-                            w = maxDim;
+                            h = Math.round((h * MAX_DIM) / w);
+                            w = MAX_DIM;
                         } else {
-                            w = Math.round((w * maxDim) / h);
-                            h = maxDim;
+                            w = Math.round((w * MAX_DIM) / h);
+                            h = MAX_DIM;
                         }
                     }
                     canvas.width = w;
                     canvas.height = h;
                     const ctx = canvas.getContext('2d');
                     ctx.drawImage(img, 0, 0, w, h);
-                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.80);
-                    savePhotoToStorage(currentOpenDay, compressedDataUrl);
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
 
-                    const item = ADVENT_DAYS.find(d => d.day === currentOpenDay);
-                    if (item) renderPostcardVisual(item);
+                    await savePhotoToStorage(activeDay, compressedDataUrl);
+                    const item = ADVENT_DAYS.find(d => d.day === activeDay);
+                    if (item) openPostcardModal(item);
                     renderGrid();
                 };
                 img.src = e.target.result;
@@ -1275,36 +1231,33 @@
             event.target.value = '';
         }
 
-        // Attiva/disattiva Modalità Anteprima Zottel
+        // Toggle Modalità Anteprima per Zottel
         function togglePreviewMode() {
             previewMode = !previewMode;
-            const dot = document.getElementById('preview-dot');
             const label = document.getElementById('preview-btn-label');
-
+            const dot = document.getElementById('preview-dot');
             if (previewMode) {
-                dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
                 label.textContent = "Anteprima Zottel: ON";
+                dot.className = "w-2 h-2 rounded-full bg-emerald-400";
             } else {
-                dot.className = "w-2 h-2 rounded-full bg-amber-400";
                 label.textContent = "Anteprima Zottel: OFF";
+                dot.className = "w-2 h-2 rounded-full bg-amber-400";
             }
-
-            updateCountdownBanner();
             renderGrid();
+            updateCountdownBanner();
         }
 
-        // =========================================================
-        // GENERAZIONE QR CODE & ESPORTAZIONE FILE HTML CON FOTO
-        // =========================================================
-        let qrInstance = null;
-
+        // QR Code & Esportazione HTML completo
         function openQrModal() {
-            document.getElementById('qr-modal').classList.remove('hidden-screen');
-            const input = document.getElementById('qr-url-input');
-            if (!input.value && window.location.href.startsWith('http')) {
-                input.value = window.location.href;
+            const urlInput = document.getElementById('qr-url-input');
+            if (!urlInput.value) {
+                const currentUrl = window.location.href.startsWith('http')
+                    ? window.location.href.split('?')[0]
+                    : 'https://per-la-mia-princi.netlify.app';
+                urlInput.value = currentUrl;
             }
             generateCustomQr();
+            document.getElementById('qr-modal').classList.remove('hidden-screen');
         }
 
         function closeQrModal() {
@@ -1312,69 +1265,125 @@
         }
 
         function generateCustomQr() {
+            const url = document.getElementById('qr-url-input').value.trim() || 'https://per-la-mia-princi.netlify.app';
             const container = document.getElementById('qrcode-container');
             container.innerHTML = '';
-            const rawUrl = document.getElementById('qr-url-input').value.trim() || "https://per-la-mia-princi.netlify.app";
-
             qrInstance = new QRCode(container, {
-                text: rawUrl,
+                text: url,
                 width: 190,
                 height: 190,
-                colorDark: "#590d16",
+                colorDark: "#4a0a12",
                 colorLight: "#ffffff",
                 correctLevel: QRCode.CorrectLevel.H
             });
         }
 
         function downloadQrImage() {
-            const canvas = document.querySelector('#qrcode-container canvas');
-            const img = document.querySelector('#qrcode-container img');
-            let dataUrl = '';
-
+            const container = document.getElementById('qrcode-container');
+            const canvas = container.querySelector('canvas');
+            const img = container.querySelector('img');
+            let dataUrl = null;
             if (canvas) {
-                dataUrl = canvas.toDataURL("image/png");
+                dataUrl = canvas.toDataURL('image/png');
             } else if (img) {
                 dataUrl = img.src;
             }
-
             if (!dataUrl) return;
             const link = document.createElement('a');
-            link.download = 'QR_Code_Per_La_Mia_Princi.png';
             link.href = dataUrl;
+            link.download = 'QRCode_Per_La_Mia_Princi.png';
+            document.body.appendChild(link);
             link.click();
+            document.body.removeChild(link);
         }
 
-        // Esporta l'intero sito HTML incorporando tutte le foto caricate da Zottel
+        // Esporta il file HTML standalone con tutte le foto già salvate dentro
         function exportHtmlWithPhotos() {
-            // Crea una copia pulita dello stato iniziale (busta chiusa, nessuna cartolina aperta, anteprima OFF)
             const cloneDoc = document.documentElement.cloneNode(true);
-            
-            // Ripristina schermata busta chiusa
-            const envScreen = cloneDoc.querySelector('#screen-envelope');
-            if (envScreen) envScreen.classList.remove('hidden-screen');
-            const envBox = cloneDoc.querySelector('#envelope-box');
-            if (envBox) envBox.classList.remove('envelope-open');
-            
-            // Nasconde calendario e tutte le modali aperte
-            const calScreen = cloneDoc.querySelector('#screen-calendar');
-            if (calScreen) calScreen.classList.add('hidden-screen');
-            ['#postcard-modal', '#locked-modal', '#qr-modal', '#export-code-modal'].forEach(sel => {
-                const el = cloneDoc.querySelector(sel);
-                if (el) el.classList.add('hidden-screen');
-            });
 
-            // Ripristina pulsante Anteprima Zottel su OFF
-            const prevDot = cloneDoc.querySelector('#preview-dot');
-            if (prevDot) prevDot.className = "w-2 h-2 rounded-full bg-amber-400";
+            // Ripristina sempre lo stato iniziale chiuso (busta chiusa, griglia e modali nascoste)
+            const envEl = cloneDoc.querySelector('#screen-envelope');
+            if (envEl) envEl.classList.remove('hidden-screen');
+            const envBoxEl = cloneDoc.querySelector('#envelope-box');
+            if (envBoxEl) envBoxEl.classList.remove('envelope-open');
+            const calEl = cloneDoc.querySelector('#screen-calendar');
+            if (calEl) calEl.classList.add('hidden-screen');
+            const postEl = cloneDoc.querySelector('#postcard-modal');
+            if (postEl) postEl.classList.add('hidden-screen');
+            const qrEl = cloneDoc.querySelector('#qr-modal');
+            if (qrEl) qrEl.classList.add('hidden-screen');
+            const expEl = cloneDoc.querySelector('#export-code-modal');
+            if (expEl) expEl.classList.add('hidden-screen');
+            const lockEl = cloneDoc.querySelector('#locked-modal');
+            if (lockEl) lockEl.classList.add('hidden-screen');
             const prevLabel = cloneDoc.querySelector('#preview-btn-label');
             if (prevLabel) prevLabel.textContent = "Anteprima Zottel: OFF";
 
-            let fullHtml = "<!DOCTYPE html>\n" + cloneDoc.outerHTML;
-            const serializedPhotos = JSON.stringify(savedPhotos);
-            fullHtml = fullHtml.replace(
+            let docHtml = '<!DOCTYPE html>\n' + cloneDoc.outerHTML;
+            const serializedPhotos = JSON.stringify(photosMap);
+            docHtml = docHtml.replace(
                 /const EMBEDDED_PHOTOS = \{[\s\S]*?\};/,
                 `const EMBEDDED_PHOTOS = ${serializedPhotos};`
             );
 
-            // Mostra subito la finestra con il codice copiabile (funziona sempre su iPhone)
-// ... existing code ... -->
+            const fullHtml = docHtml;
+
+            // Mostra subito la finestra con il codice copiabile
+            const textarea = document.getElementById('exported-html-textarea');
+            if (textarea) {
+                textarea.value = fullHtml;
+            }
+            const copyBtn = document.getElementById('btn-copy-exported');
+            if (copyBtn) {
+                copyBtn.textContent = "📋 Copia Tutto il Codice";
+            }
+            document.getElementById('export-code-modal').classList.remove('hidden-screen');
+
+            // Avvia anche il download automatico del file index.html
+            try {
+                const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'index.html';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 2000);
+            } catch (e) {
+                console.warn("Download diretto non supportato:", e);
+            }
+        }
+
+        function closeExportCodeModal() {
+            document.getElementById('export-code-modal').classList.add('hidden-screen');
+        }
+
+        function copyExportedHtml() {
+            const textarea = document.getElementById('exported-html-textarea');
+            textarea.select();
+            textarea.setSelectionRange(0, 9999999);
+            try {
+                document.execCommand('copy');
+                const btn = document.getElementById('btn-copy-exported');
+                btn.textContent = "✅ Codice Copiato!";
+                setTimeout(() => {
+                    btn.textContent = "📋 Copia Tutto il Codice";
+                }, 3000);
+            } catch (err) {
+                console.warn("Errore copia:", err);
+            }
+        }
+
+        // Inizializzazione all'avvio (sempre dalla busta chiusa)
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('screen-envelope').classList.remove('hidden-screen');
+            document.getElementById('screen-calendar').classList.add('hidden-screen');
+            renderGrid();
+            updateCountdownBanner();
+            loadPhotosFromStorage();
+            setInterval(updateCountdownBanner, 60000);
+        });
+    </script>
+</body>
+</html>
